@@ -1957,7 +1957,7 @@ function renderSB() {
           });
         });
       } else {
-        const ansF = p.fields.filter(f => f.answer !== '' && f.answer !== undefined && !f.given);
+        const ansF = p.fields.filter(isAnswerField);
         ansTotal = ansF.length;
         correct = ansF.filter(f => String(inputs[f.id]||'').replace(/,/g,'').trim() === String(f.answer).replace(/,/g,'').trim()).length;
       }
@@ -2105,6 +2105,15 @@ function goNext() { if (cur < allItems.length-1) { cur++; render(); } }
 function goPrev() { if (cur > 0) { cur--; render(); } }
 
 // ===== 穴埋め問題レンダリング =====
+function isAnswerField(f) {
+  return !f.given && f.answer != null && f.answer !== '';
+}
+
+function escapeFillValue(value) {
+  return String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
 function renderFill() {
   const sec = FILL_SECTIONS[fillSecIdx];
   if (!sec) return;
@@ -2117,7 +2126,7 @@ function renderFill() {
   const inputs = fillInputs[prob.id] || {};
 
   // スコア計算
-  const answerFields = prob.fields.filter(f => f.answer !== '' && f.answer !== undefined);
+  const answerFields = prob.fields.filter(isAnswerField);
   let correct = 0;
   if (checked) {
     correct = answerFields.filter(f => {
@@ -2131,7 +2140,7 @@ function renderFill() {
     const val = inputs[f.id] || '';
     const isGiven = f.given;
     let cls = 'fill-input';
-    if (checked && f.answer) {
+    if (checked && isAnswerField(f)) {
       const v = String(val).replace(/,/g,'').trim();
       const a = String(f.answer).replace(/,/g,'').trim();
       cls += v === a ? ' correct' : ' wrong';
@@ -2142,10 +2151,10 @@ function renderFill() {
     if (f.type === 'select') {
       const optHtml = (f.opts||[]).map(o=>`<option value="${o}" ${val===o?'selected':''}>${o}</option>`).join('');
       inputEl = isGiven || checked
-        ? `<span style="font-family:monospace;font-size:13px;">${val||f.answer||''}</span>`
+        ? `<span style="font-family:monospace;font-size:13px;">${escapeFillValue(isGiven ? (f.answer ?? "") : (val || "未回答"))}</span>`
         : `<select class="${cls}" onchange="fillSet('${prob.id}','${f.id}',this.value)"><option value=""></option>${optHtml}</select>`;
     } else {
-      inputEl = `<input type="text" class="${cls}" value="${isGiven?(f.answer||''):val}"
+      inputEl = `<input type="text" class="${cls}" value="${escapeFillValue(isGiven ? (f.answer ?? "") : val)}"
         ${isGiven||checked?'readonly':''}
         onchange="fillSet('${prob.id}','${f.id}',this.value)"
         oninput="fillSet('${prob.id}','${f.id}',this.value)"
@@ -2153,7 +2162,7 @@ function renderFill() {
     }
 
     const unit = f.unit ? `<span style="font-size:11px;color:#888;margin-left:4px">${f.unit}</span>` : '';
-    const ans = checked && f.answer ? `<span style="font-size:11px;color:#2a7a2a;margin-left:6px">→ 正解：${f.answer}</span>` : '';
+    const ans = checked && isAnswerField(f) ? `<span style="font-size:11px;color:#2a7a2a;margin-left:6px">→ 正解：${f.answer}</span>` : '';
     return `<tr><td style="color:#555;font-size:12px">${f.label}</td><td>${inputEl}${unit}${ans}</td></tr>`;
   }).join('');
 
@@ -2219,9 +2228,9 @@ function renderSeisanhyo(sec, prob) {
     }
     const ansDisp = checked ? ` title="正解:${ans.toLocaleString()}"` : '';
     if (checked) {
-      return `<td><input type="text" class="${cls}" value="${val}" readonly${ansDisp}></td>`;
+      return `<td><input type="text" class="${cls}" value="${escapeFillValue(val)}" readonly${ansDisp}></td>`;
     }
-    return `<td><input type="text" class="${cls}" value="${val}" oninput="fillSet('${prob.id}','${key}',this.value)" inputmode="numeric"></td>`;
+    return `<td><input type="text" class="${cls}" value="${escapeFillValue(val)}" oninput="fillSet('${prob.id}','${key}',this.value)" inputmode="numeric"></td>`;
   }
 
   let rows = '';
